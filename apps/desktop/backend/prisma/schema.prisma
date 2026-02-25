@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── OAuth State (PKCE) ────────────────────────────────
+model OAuthState {
+  id            String   @id @default(uuid())
+  state         String   @unique
+  codeVerifier  String
+  providerName  String
+  createdAt     DateTime @default(now())
+  expiresAt     DateTime // TTL 10 minutes
+  used          Boolean  @default(false)
+}
+
+// ─── Provider Accounts ─────────────────────────────────
+model ProviderAccount {
+  id               String   @id @default(uuid())
+  label            String
+  providerName     String
+  providerUserId   String?
+  status           String   @default("connected") // connected | disconnected | expired | error
+  scopes           String   @default("")
+  expiresAt        DateTime?
+  concurrencyLimit Int      @default(3)
+  rateLimit        Int      @default(60)
+  lastErrorAt      DateTime?
+  cooldownUntil    DateTime?
+  jobs             VideoJob[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// ─── Projects ──────────────────────────────────────────
+model Project {
+  id           String        @id @default(uuid())
+  name         String
+  mode         String        // text-to-video | image-to-video
+  datasetItems DatasetItem[]
+  batchRuns    BatchRun[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+// ─── Dataset Items ─────────────────────────────────────
+model DatasetItem {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type      String   // text | image
+  text      String?
+  imagePath String?
+  order     Int      @default(0)
+  jobs      VideoJob[]
+  createdAt DateTime @default(now())
+}
+
+// ─── Presets ───────────────────────────────────────────
+model Preset {
+  id          String     @id @default(uuid())
+  name        String
+  template    String     // supports {{text}}, {{duration}}, etc.
+  description String     @default("")
+  isDefault   Boolean    @default(false)
+  batchRuns   BatchRun[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+// ─── Batch Runs ────────────────────────────────────────
+model BatchRun {
+  id           String     @id @default(uuid())
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  presetId     String
+  preset       Preset     @relation(fields: [presetId], references: [id])
+  status       String     @default("pending")
+  resolution   String     @default("720p")
+  aspectRatio  String     @default("16:9")
+  duration     Int        @default(5)
+  total        Int        @default(0)
+  queued       Int        @default(0)
+  running      Int        @default(0)
+  succeeded    Int        @default(0)
+  failed       Int        @default(0)
+  canceled     Int        @default(0)
+  outputFolder String     @default("")
+  jobs         VideoJob[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+// ─── Video Jobs ────────────────────────────────────────
+model VideoJob {
+  id                String          @id @default(uuid())
+  batchRunId        String
+  batchRun          BatchRun        @relation(fields: [batchRunId], references: [id], onDelete: Cascade)
+  datasetItemId     String
+  datasetItem       DatasetItem     @relation(fields: [datasetItemId], references: [id])
+  providerAccountId String?
+  providerAccount   ProviderAccount? @relation(fields: [providerAccountId], references: [id], onDelete: SetNull)
+  idempotencyKey    String          @unique // batchRunId:datasetItemId
+  status            String          @default("queued")
+  prompt            String
+  videoUrl          String?
+  error             String?
+  attempts          Int             @default(0)
+  maxAttempts       Int             @default(3)
+  progress          Int             @default(0)
+  providerJobId     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+// ─── Settings ──────────────────────────────────────────
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+dist-backend/
+release/
+*.db
+*.db-journal
+*.log
+.env
+.env.local
+.grokstudio-tokens.enc

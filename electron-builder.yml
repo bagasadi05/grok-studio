@@ -1,0 +1,25 @@
+appId: com.grokstudio.desktop
+productName: Grok Studio Desktop
+directories:
+  output: release
+files:
+  - dist-electron/**/*
+  - dist-backend/**/*
+  - apps/desktop/renderer/dist/**/*
+  - node_modules/**/*
+  - package.json
+extraResources:
+  - from: dist-backend
+    to: dist-backend
+protocols:
+  - name: grokstudio
+    schemes:
+      - grokstudio
+win:
+  target: nsis
+mac:
+  target: dmg
+linux:
+  target:
+    - AppImage
+    - deb

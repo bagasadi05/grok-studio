@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Provider {
+  id        String    @id @default(uuid())
+  name      String
+  type      String    // "text-to-video" | "image-to-video" | "both"
+  baseUrl   String
+  accounts  Account[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Account {
+  id             String   @id @default(uuid())
+  label          String
+  encryptedToken String
+  providerId     String
+  provider       Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  maxConcurrency Int      @default(3)
+  rateLimit      Int      @default(60)
+  isActive       Boolean  @default(true)
+  jobs           Job[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Preset {
+  id          String     @id @default(uuid())
+  name        String
+  mode        String     // "text-to-video" | "image-to-video"
+  prompt      String
+  resolution  String     @default("720p")
+  aspectRatio String     @default("16:9")
+  duration    Int        @default(5)
+  variables   String     @default("[]")
+  batchRuns   BatchRun[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model BatchRun {
+  id           String   @id @default(uuid())
+  name         String
+  status       String   @default("pending")
+  totalJobs    Int
+  completed    Int      @default(0)
+  failed       Int      @default(0)
+  outputFolder String
+  presetId     String?
+  preset       Preset?  @relation(fields: [presetId], references: [id], onDelete: SetNull)
+  jobs         Job[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Job {
+  id          String   @id @default(uuid())
+  batchRunId  String
+  batchRun    BatchRun @relation(fields: [batchRunId], references: [id], onDelete: Cascade)
+  accountId   String?
+  account     Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  status      String   @default("queued")
+  mode        String
+  prompt      String
+  imageUrl    String?
+  resolution  String
+  aspectRatio String
+  duration    Int
+  retries     Int      @default(0)
+  maxRetries  Int      @default(3)
+  error       String?
+  outputPath  String?
+  videoUrl    String?
+  progress    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
